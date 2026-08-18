@@ -1,0 +1,59 @@
+{
+  "portfolio_ratio": {
+    "popular_high_volume_percent": 70,
+    "ultra_niche_high_margin_percent": 30
+  },
+  "popular_categories": [
+    {
+      "name": "Pokemon Cards & TCG (High Volume)",
+      "keywords": ["ポケモンカード 151 SAR", "ポケカ リザードン SAR", "ポケモンカード PSA10"],
+      "estimated_intl_shipping_usd": 8.0,
+      "default_sale_markup_ratio": 1.45
+    },
+    {
+      "name": "Japanese Premium Fishing Reels (Shimano/Daiwa)",
+      "keywords": ["シマノ ステラ リール", "ダイワ イグジスト", "メガバス 限定リール"],
+      "estimated_intl_shipping_usd": 25.0,
+      "default_sale_markup_ratio": 1.5
+    },
+    {
+      "name": "Japan Exclusive Anime Figures & Collectibles",
+      "keywords": ["一番くじ フィギュア 限定", "ねんどろいど 日本限定", "ゴジラ 限定フィギュア"],
+      "estimated_intl_shipping_usd": 28.0,
+      "default_sale_markup_ratio": 1.55
+    }
+  ],
+  "niche_categories": [
+    {
+      "name": "Snowboard Parts & Accessories",
+      "keywords": ["スノーボード ビンディング パーツ", "Union ビンディング 部品", "FLUX ラチェット バックル"],
+      "estimated_intl_shipping_usd": 18.0,
+      "default_sale_markup_ratio": 2.2
+    },
+    {
+      "name": "Lacrosse Specialty Gear & Heads",
+      "keywords": ["ラクロス 防具", "ラクロス ヘッド", "STX ラクロス"],
+      "estimated_intl_shipping_usd": 20.0,
+      "default_sale_markup_ratio": 2.0
+    },
+    {
+      "name": "Retro Gaming Parts & Craft Tools",
+      "keywords": ["ゴッドハンド ニッパー", "レトロゲーム シェルパーツ", "ゲームボーイ カスタムパーツ"],
+      "estimated_intl_shipping_usd": 12.0,
+      "default_sale_markup_ratio": 2.1
+    },
+    {
+      "name": "Japanese Traditional Tools & Audio",
+      "keywords": ["天然砥石 正本山", "大工道具 鉋 銘品", "DENON レコード針"],
+      "estimated_intl_shipping_usd": 20.0,
+      "default_sale_markup_ratio": 1.95
+    }
+  ],
+  "filter_rules": {
+    "min_net_profit_jpy": 3000.0,
+    "min_profit_margin_percent": 20.0,
+    "min_buy_price_jpy": 2000.0,
+    "max_buy_price_jpy": 100000.0,
+    "allowed_conditions": ["新品、未使用", "未使用に近い", "目立った傷や汚れなし"]
+  }
+}

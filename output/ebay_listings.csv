@@ -1,0 +1,8 @@
+Action,Category,Title,Subtitle,Description,Price,Quantity,PicURL,ConditionID,Format,Duration,Location,Country,DispatchTimeMax,ReturnsAcceptedOption,ShippingService-1:Option,ShippingService-1:Cost,CustomLabel
+Add,177858,,,,210.00,1,https://example.com/images/charizard_sar.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,MERCARI-POKE-001
+Add,177858,,,,680.00,1,https://example.com/images/stella_c3000.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,YAHOO-REEL-002
+Add,177858,,,,185.00,1,https://example.com/images/godzilla_figure.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,MERCARI-FIG-003
+Add,177858,,,,75.00,1,https://example.com/images/lacrosse_guard.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,MERCARI-LAX-004
+Add,177858,,,,155.00,1,https://example.com/images/union_parts.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,MERCARI-SNOW-005
+Add,177858,,,,88.00,1,https://example.com/images/godhand_nipper.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,YAHOO-TOOL-006
+Add,177858,,,,160.00,1,https://example.com/images/whetstone.jpg,3000,FixedPrice,GTC,Japan,JP,3,ReturnsNotAccepted,EconomyShippingFromOutsideUS,0.00,YAHOO-TOOL-007
