@@ -1,0 +1,55 @@
+[
+  {
+    "id": "ITEM-001",
+    "title_jp": "ポケモンカード ピカチュウ リザードン 151 SAR",
+    "category": "Trading Card",
+    "buy_price_jpy": 18000,
+    "domestic_shipping_jpy": 500,
+    "estimated_sale_usd": 220.0,
+    "international_shipping_usd": 15.0,
+    "condition": "Mint / Near Mint",
+    "source_url": "https://jp.mercari.com/item/m12345678901",
+    "source_status": "in_stock",
+    "listing_status": "active"
+  },
+  {
+    "id": "ITEM-002",
+    "title_jp": "Canon EF 50mm F1.8 II 単焦点レンズ (状態良好)",
+    "category": "Camera Lens",
+    "buy_price_jpy": 6500,
+    "domestic_shipping_jpy": 750,
+    "estimated_sale_usd": 110.0,
+    "international_shipping_usd": 18.0,
+    "condition": "Excellent+5",
+    "source_url": "https://page.auctions.yahoo.co.jp/jp/auction/c109876543",
+    "source_status": "out_of_stock",
+    "listing_status": "active"
+  },
+  {
+    "id": "ITEM-003",
+    "title_jp": "Rome SDS スノーボード ビンディング パーツセット",
+    "category": "Snowboard Gear",
+    "buy_price_jpy": 12000,
+    "domestic_shipping_jpy": 1200,
+    "estimated_sale_usd": 185.0,
+    "international_shipping_usd": 28.0,
+    "condition": "Used - Good",
+    "source_url": "https://jp.mercari.com/item/m98765432109",
+    "source_status": "price_increased",
+    "current_buy_price_jpy": 16000,
+    "listing_status": "active"
+  },
+  {
+    "id": "ITEM-004",
+    "title_jp": "Insta360 GO 3S アクセサリーキット (マウント一式)",
+    "category": "Action Camera Accessory",
+    "buy_price_jpy": 8500,
+    "domestic_shipping_jpy": 600,
+    "estimated_sale_usd": 95.0,
+    "international_shipping_usd": 12.0,
+    "condition": "Like New",
+    "source_url": "https://surugaya.jp/product/detail/12345",
+    "source_status": "in_stock",
+    "listing_status": "active"
+  }
+]
