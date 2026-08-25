@@ -12,24 +12,17 @@ load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 logger = logging.getLogger(__name__)
 
 class Notifier:
-    """利益通知 ＆ 無在庫・在庫リスク警報モジュール (Discord Webhook & LINE Messaging API)"""
+    """利益通知 ＆ 無在庫・在庫リスク警報モジュール (Discord Webhook)"""
 
     def __init__(self):
         self.discord_webhook_url = os.getenv("DISCORD_WEBHOOK_URL")
-        self.line_channel_access_token = os.getenv("LINE_CHANNEL_ACCESS_TOKEN")
-        self.line_user_id = os.getenv("LINE_USER_ID")
 
     def notify_profit_item(self, item_analysis: ProfitAnalysis, ai_copy: Dict[str, str]):
-        """高利益判定された商品を通知（Discord & LINE）"""
+        """高利益判定された商品を通知（Discord）"""
         self._print_profit_to_console(item_analysis, ai_copy)
-        
-        # 1. Discord Webhook (完全無料・制限なし・リッチカード通知)
+
         if self.discord_webhook_url:
             self._send_profit_to_discord(item_analysis, ai_copy)
-
-        # 2. LINE Messaging API
-        if self.line_channel_access_token and self.line_user_id:
-            self._send_profit_to_line_messaging_api(item_analysis, ai_copy)
 
     def notify_stock_alert(self, alert: StockAlert):
         """無在庫取引における在庫切れ・価格変動警報を通知"""
@@ -38,8 +31,12 @@ class Notifier:
         if self.discord_webhook_url and alert.action_required != "OK":
             self._send_stock_alert_to_discord(alert)
 
-        if self.line_channel_access_token and self.line_user_id and alert.action_required != "OK":
-            self._send_stock_alert_to_line_messaging_api(alert)
+    def notify_sale_event(self, ebay_item_id: str, meta: Dict[str, Any]):
+        """eBayで売却が確定した商品を通知（Discord）。仕入れURLを再送し即購入を促す"""
+        self._print_sale_event_to_console(ebay_item_id, meta)
+
+        if self.discord_webhook_url:
+            self._send_sale_event_to_discord(ebay_item_id, meta)
 
     def _send_profit_to_discord(self, item: ProfitAnalysis, ai_copy: Dict[str, str]):
         """Discord Webhook へのリッチ埋め込みカード送信（1タップで購入先URLへ移動可能）"""
@@ -102,52 +99,40 @@ class Notifier:
         except Exception as e:
             logger.error(f"Error sending Discord stock alert webhook: {e}")
 
-    def _send_profit_to_line_messaging_api(self, item: ProfitAnalysis, ai_copy: Dict[str, str]):
-        source_url_display = item.source_url if item.source_url else "仕入れ先ページリンク"
-        msg_text = f"""🔥【高利益お宝商品 出品完了アラート】
---------------------------------
-📦 商品名: {item.title_jp}
-🌐 カテゴリ: {item.category}
-💴 仕入れ額: {item.buy_price_jpy:,.0f} 円
-💵 海外売価: ${item.sale_price_usd:.2f} (約 {item.gross_revenue_jpy:,.0f} 円)
-💰 想定純利益: ✨ +{item.net_profit_jpy:,.0f} 円 ✨ ({item.profit_margin_percent:.1f}%)
---------------------------------
-🔗 仕入れ元URL (購入先):
-{source_url_display}
---------------------------------
-📝 英文タイトル:
-{ai_copy.get('title_en', '')}"""
-        self._push_line_message(msg_text)
+    def _send_sale_event_to_discord(self, ebay_item_id: str, meta: Dict[str, Any]):
+        """Discord Webhook への売却検知通知送信（1タップで仕入れ先URLへ移動可能）"""
+        source_url = meta.get("source_url") or "https://auctions.yahoo.co.jp/"
+        sale_price = meta.get("sale_price_usd")
+        price_line = f"${sale_price:.2f}" if sale_price else "(価格情報取得不可)"
 
-    def _send_stock_alert_to_line_messaging_api(self, alert: StockAlert):
-        msg_text = f"""🛡️【無在庫リスク自動防止警報】
---------------------------------
-📦 対象商品: {alert.title_jp}
-⚡ アクション: 🛑 {alert.action_required}
-💬 理由: {alert.reason}
---------------------------------
-🔗 仕入れ元URL:
-{alert.source_url}"""
-        self._push_line_message(msg_text)
-
-    def _push_line_message(self, text: str):
-        url = "https://api.line.me/v2/bot/message/push"
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.line_channel_access_token}"
-        }
         payload = {
-            "to": self.line_user_id,
-            "messages": [{"type": "text", "text": text}]
+            "username": "CrossBorder-AI 売却Bot",
+            "avatar_url": "https://cdn-icons-png.flaticon.com/512/2583/2583319.png",
+            "embeds": [
+                {
+                    "title": f"🎉 【eBayで売れました！】 {meta.get('title_jp', '')}",
+                    "url": source_url,
+                    "color": 16766720,  # ゴールド
+                    "description": "今すぐ仕入れ元URLから購入して発送準備をしてください！",
+                    "fields": [
+                        {"name": "💵 eBay販売価格", "value": price_line, "inline": True},
+                        {"name": "💴 仕入れ価格", "value": f"¥{meta.get('buy_price_jpy', 0):,.0f}", "inline": True},
+                        {"name": "🆔 eBay ItemID", "value": f"`{ebay_item_id}`", "inline": True},
+                        {"name": "🔗 仕入れ元URL (今すぐ購入)", "value": f"[仕入れ先商品ページを開く]({source_url})", "inline": False},
+                    ],
+                    "footer": {"text": "Project CrossBorder-AI Engine • 売却検知"}
+                }
+            ]
         }
         try:
-            res = requests.post(url, headers=headers, json=payload, timeout=5)
-            if res.status_code == 200:
-                print("📱 【LINE送信成功】仕入れ元URLを含めたPush通知をスマホに送信しました！")
+            res = requests.post(self.discord_webhook_url, json=payload, timeout=5)
+            if res.status_code in [200, 204]:
+                logger.info("Successfully sent Discord sale-event webhook!")
+                print("📱 【Discord送信成功】売却検知通知（仕入れURL付き）を送信しました！")
             else:
-                print(f"⚠️ 【LINE送信制限】Status: {res.status_code}")
+                logger.warning(f"Discord sale webhook failed with status {res.status_code}: {res.text}")
         except Exception as e:
-            logger.error(f"Error sending LINE Push Message: {e}")
+            logger.error(f"Error sending Discord sale webhook: {e}")
 
     def _print_profit_to_console(self, item: ProfitAnalysis, ai_copy: Dict[str, str]):
         border = "============================================================"
@@ -166,6 +151,18 @@ class Notifier:
         print(f"💰 想定純利益   : ✨ +{item.net_profit_jpy:,.0f} 円 ✨ (利益率: {item.profit_margin_percent:.1f}%)")
         print(f"------------------------------------------------------------")
         print(f"📝 英文タイトル : {ai_copy.get('title_en')}")
+        print(f"{border}\n")
+
+    def _print_sale_event_to_console(self, ebay_item_id: str, meta: Dict[str, Any]):
+        border = "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉"
+        sale_price = meta.get("sale_price_usd")
+        print(f"\n{border}")
+        print(f"🎊 【祝！eBayで売れました！】 eBay ItemID: {ebay_item_id}")
+        print(f"📦 売れた商品: {meta.get('title_jp', '')}")
+        if sale_price:
+            print(f"💵 販売価格  : ${sale_price:.2f}")
+        print(f"💴 仕入れ価格: ¥{meta.get('buy_price_jpy', 0):,.0f}")
+        print(f"🔗 仕入れ先URL ➔ {meta.get('source_url', '')}")
         print(f"{border}\n")
 
     def _print_stock_alert_to_console(self, alert: StockAlert):

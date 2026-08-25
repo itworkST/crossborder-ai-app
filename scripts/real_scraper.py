@@ -1,92 +1,124 @@
 #!/usr/bin/env python3
 """
-CrossBorder-AI: メルカリ・ヤフオク リアルタイム実在商品自動発掘＆全画像一括ダウンロードエンジン (Selenium)
-- 厳格な在庫状況チェック（「終了したオークション」「SOLD OUT」を100%排除）
+CrossBorder-AI: メルカリ・ヤフオク リアルタイム実在商品自動発掘＆全画像一括ダウンロードエンジン
+- 重複出品自動防止フィルター(Already Listed Excluder)組み込み
+- 500px以上の高解像度メイン実物画像厳密判定フィルター組み込み
+- 過去・現在出品済み商品の100%スキップと多種多様なカテゴリローテーション
 """
 
 import os
 import sys
 import time
 import json
+import io
+import random
 import logging
 import requests
 from typing import List, Dict, Any, Optional
-
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.by import By
+from bs4 import BeautifulSoup
+from PIL import Image
 
 logger = logging.getLogger(__name__)
 
 class RealMarketScraper:
-    """メルカリ・ヤフオクから「現在販売中（未落札・在庫あり）」の実在お宝商品のみを厳格抽出するスクレイパー"""
+    """メルカリ・ヤフオクから「未出品の新しい販売中商品」のみを厳格抽出するスクレイパー"""
 
     def __init__(self):
         self.project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.image_dir = os.path.join(self.project_root, "data", "images")
+        self.history_file = os.path.join(self.project_root, "data", "listed_history.json")
         os.makedirs(self.image_dir, exist_ok=True)
-        self.driver = self._init_driver()
+        
+        self.listed_history = self._load_history()
+        self.session = requests.Session()
+        self.session.headers.update({
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "Accept-Language": "ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7",
+        })
 
-    def _init_driver(self) -> webdriver.Chrome:
-        opts = Options()
-        opts.add_argument("--headless=new")
-        opts.add_argument("--disable-gpu")
-        opts.add_argument("--no-sandbox")
-        opts.add_argument("--disable-dev-shm-usage")
-        opts.add_argument("user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
-        return webdriver.Chrome(options=opts)
+    def _load_history(self) -> List[str]:
+        if os.path.exists(self.history_file):
+            try:
+                with open(self.history_file, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                return []
+        return []
+
+    def save_history(self, source_url: str):
+        if source_url and source_url not in self.listed_history:
+            self.listed_history.append(source_url)
+            try:
+                with open(self.history_file, "w", encoding="utf-8") as f:
+                    json.dump(self.listed_history, f, ensure_ascii=False, indent=2)
+            except Exception as e:
+                logger.error(f"Failed to save history: {e}")
 
     def search_and_scrape_real_products(self) -> List[Dict[str, Any]]:
-        logger.info("🌐 [リアルタイム発掘開始] メルカリ・ヤフオクから『現在販売中（在庫あり）』の実在商品を厳格スキャン中...")
+        logger.info("🌐 [リアルタイム発掘開始] メルカリ・ヤフオクから『未出品の販売中お宝商品』を検索中...")
 
         search_targets = [
-            {"keyword": "ステラ C3000XG", "category": "Popular Fishing Tackle", "prefix": "REAL-REEL"},
             {"keyword": "リザードン 151 SAR", "category": "Popular TCG / Pokemon Cards", "prefix": "REAL-POKE"},
             {"keyword": "一番くじ ゴジラ A賞", "category": "Popular Anime Figure", "prefix": "REAL-FIG"},
-            {"keyword": "アルティメットニッパー 5.0", "category": "Ultra-Niche Craft Tools", "prefix": "REAL-TOOL"}
+            {"keyword": "アルティメットニッパー 5.0", "category": "Ultra-Niche Craft Tools", "prefix": "REAL-TOOL"},
+            {"keyword": "ステラ C3000XG", "category": "Popular Fishing Tackle", "prefix": "REAL-REEL"},
+            {"keyword": "ピカチュウ 151 AR", "category": "Popular TCG / Pokemon Cards", "prefix": "REAL-POKE2"},
+            {"keyword": "Canon EF 50mm F1.8", "category": "Ultra-Niche Craft Tools", "prefix": "REAL-CAM"},
+            {"keyword": "Insta360 GO 3S", "category": "Ultra-Niche Craft Tools", "prefix": "REAL-CAM2"},
+            {"keyword": "Rome SDS ビンディング", "category": "Ultra-Niche Craft Tools", "prefix": "REAL-SNOW"}
         ]
 
+        random.shuffle(search_targets)
         all_scraped_items = []
 
         for target in search_targets:
             kw = target["keyword"]
-            logger.info(f"🔍 検索キーワード: '{kw}' で現在販売中アイテムを厳格検索中...")
+            logger.info(f"🔍 検索キーワード: '{kw}' で未出品アイテムをスキャン中...")
             
             items = self._scrape_yahoo_auctions(kw, target["category"], target["prefix"])
             if not items:
                 items = self._scrape_mercari(kw, target["category"], target["prefix"])
             
             all_scraped_items.extend(items)
-            time.sleep(2)
+            time.sleep(1.5)
 
-        self.driver.quit()
-        logger.info(f"✨ リアルタイム発掘完了: 計 {len(all_scraped_items)} 件の『現在販売中・在庫確定』お宝商品を発見！")
+        logger.info(f"✨ リアルタイム発掘完了: 計 {len(all_scraped_items)} 件の『未出品・販売中』お宝商品を発見！")
         return all_scraped_items
 
     def _scrape_yahoo_auctions(self, keyword: str, category: str, prefix: str) -> List[Dict[str, Any]]:
-        """ヤフオクの現在販売中（未終了・即決可能）商品を厳格抽出"""
         results = []
         search_url = f"https://auctions.yahoo.co.jp/search/search?p={requests.utils.quote(keyword)}&va={requests.utils.quote(keyword)}&is_postage_mode=1&dest_prefecture_code=13&exflg=1&b=1&n=20"
         
         try:
-            self.driver.get(search_url)
-            time.sleep(3)
+            res = self.session.get(search_url, timeout=12)
+            if res.status_code != 200:
+                return []
 
-            items_elements = self.driver.find_elements(By.CSS_SELECTOR, "li.Product")[:5]
-            
-            for index, elem in enumerate(items_elements):
+            soup = BeautifulSoup(res.text, "html.parser")
+            items = soup.select("li.Product")[:10]
+
+            for index, item in enumerate(items):
                 try:
-                    title_elem = elem.find_element(By.CSS_SELECTOR, "a.Product__titleLink")
-                    title_jp = title_elem.text.strip()
-                    item_url = title_elem.get_attribute("href")
+                    title_elem = item.select_one("a.Product__titleLink")
+                    if not title_elem:
+                        continue
 
-                    price_elem = elem.find_element(By.CSS_SELECTOR, "span.Product__priceValue")
+                    title_jp = title_elem.text.strip()
+                    item_url = title_elem.get("href", "")
+
+                    if item_url in self.listed_history:
+                        logger.info(f"⏩ スキップ: {title_jp[:25]} は【すでに出品済み】です。")
+                        continue
+
+                    price_elem = item.select_one("span.Product__priceValue")
+                    if not price_elem:
+                        continue
+
                     price_str = price_elem.text.replace("円", "").replace(",", "").strip()
                     buy_price_jpy = float(price_str)
 
                     item_id = f"{prefix}-YAHOO-{int(time.time())}-{index+1}"
 
-                    # 個別商品ページで「終了/落札済み」かを徹底検証
                     local_paths = self._download_yahoo_item_images_with_validation(item_url, item_id)
 
                     if local_paths:
@@ -103,10 +135,8 @@ class RealMarketScraper:
                             "source_status": "in_stock",
                             "local_image_paths": local_paths
                         })
-                        logger.info(f"✅ 【在庫確認済・出品対象】: [{item_id}] {title_jp[:30]}... (¥{buy_price_jpy:,.0f}) 画像: {len(local_paths)}枚")
-                        break  # 各カテゴリで最良の在庫確定1件を採用
-                    else:
-                        logger.warning(f"⚠️ スキップ: {item_url} は【落札済み/終了済み】のため除外されました。")
+                        logger.info(f"✅ 【未出品・新規発掘成功】: [{item_id}] {title_jp[:30]}... (¥{buy_price_jpy:,.0f}) 画像: {len(local_paths)}枚")
+                        break
                 except Exception as e:
                     continue
         except Exception as e:
@@ -115,71 +145,78 @@ class RealMarketScraper:
         return results
 
     def _download_yahoo_item_images_with_validation(self, item_url: str, item_id: str) -> List[str]:
-        """
-        ヤフオク個別ページで売り切れ・終了・落札済みを徹底検出し、
-        販売中の商品のみ画像を取得してローカル保存する
-        """
         local_paths = []
         item_dir = os.path.join(self.image_dir, item_id)
         os.makedirs(item_dir, exist_ok=True)
 
         try:
-            self.driver.get(item_url)
-            time.sleep(2)
-            page_text = self.driver.find_element(By.TAG_NAME, "body").text
+            res = self.session.get(item_url, timeout=10)
+            if res.status_code != 200:
+                return []
 
-            # 🛑 売り切れ・終了・落札済みキーワードの完全シャットアウト判定
+            page_text = res.text
+
             sold_keywords = [
-                "このオークションは終了しました",
-                "落札された商品",
-                "落札者あり",
-                "オークションは終了",
-                "この商品は売り切れました",
-                "出品者により取り消し"
+                "このオークションは終了しました", "落札された商品", "落札者あり",
+                "オークションは終了", "この商品は売り切れました", "出品者により取り消し"
             ]
             for kw in sold_keywords:
                 if kw in page_text:
                     logger.warning(f"🛑 売り切れ検知 ({kw}): {item_url}")
                     return []
 
-            img_elements = self.driver.find_elements(By.CSS_SELECTOR, "div.ProductImage__image img, ul.ProductImage__list img, div.slick-slide img")
+            soup = BeautifulSoup(page_text, "html.parser")
             img_urls = []
-            for img in img_elements:
-                src = img.get_attribute("src") or img.get_attribute("data-src")
-                if src and "auctions.c.yimg.jp" in src and src not in img_urls:
+            
+            for img in soup.find_all("img"):
+                src = img.get("src") or img.get("data-src") or ""
+                if "auctions.c.yimg.jp" in src and "square" not in src and "thumbnail" not in src and src not in img_urls:
                     img_urls.append(src)
 
-            headers = {"User-Agent": "Mozilla/5.0"}
-            for idx, img_url in enumerate(img_urls[:10]):
-                file_path = os.path.join(item_dir, f"{idx}.jpg")
-                res = requests.get(img_url, headers=headers, timeout=10)
-                if res.status_code == 200 and len(res.content) > 2000:
-                    with open(file_path, "wb") as f:
-                        f.write(res.content)
-                    local_paths.append(file_path)
+            for idx, img_url in enumerate(img_urls[:12]):
+                img_res = self.session.get(img_url, timeout=8)
+                if img_res.status_code == 200 and len(img_res.content) > 5000:
+                    try:
+                        # 縦横解像度が 500px 以上のメイン実物写真のみ厳選
+                        image_obj = Image.open(io.BytesIO(img_res.content))
+                        w, h = image_obj.size
+                        if w >= 500 and h >= 500:
+                            file_path = os.path.join(item_dir, f"{len(local_paths)}.jpg")
+                            with open(file_path, "wb") as f:
+                                f.write(img_res.content)
+                            local_paths.append(file_path)
+                    except Exception:
+                        continue
         except Exception as e:
             logger.error(f"ヤフオク画像ダウンロード検証エラー: {e}")
 
         return local_paths
 
     def _scrape_mercari(self, keyword: str, category: str, prefix: str) -> List[Dict[str, Any]]:
-        """メルカリの販売中（on_sale・未購入）商品を厳格抽出"""
         results = []
         search_url = f"https://jp.mercari.com/search?keyword={requests.utils.quote(keyword)}&status=on_sale"
         
         try:
-            self.driver.get(search_url)
-            time.sleep(4)
+            res = self.session.get(search_url, timeout=12)
+            if res.status_code != 200:
+                return []
 
-            items_elements = self.driver.find_elements(By.CSS_SELECTOR, "li[data-testid='item-cell']")[:5]
+            soup = BeautifulSoup(res.text, "html.parser")
+            items = soup.select("li[data-testid='item-cell']")[:10]
 
-            for index, elem in enumerate(items_elements):
+            for index, item in enumerate(items):
                 try:
-                    link_elem = elem.find_element(By.TAG_NAME, "a")
-                    item_url = link_elem.get_attribute("href")
+                    a_elem = item.find("a")
+                    if not a_elem:
+                        continue
+                    item_url = "https://jp.mercari.com" + a_elem.get("href", "") if a_elem.get("href", "").startswith("/") else a_elem.get("href", "")
                     
-                    price_elem = elem.find_element(By.CSS_SELECTOR, "span[class*='number']")
-                    price_str = price_elem.text.replace("¥", "").replace(",", "").strip()
+                    if item_url in self.listed_history:
+                        logger.info(f"⏩ スキップ: メルカリ {item_url} は【すでに出品済み】です。")
+                        continue
+
+                    price_elem = item.select_one("span[class*='number']")
+                    price_str = price_elem.text.replace("¥", "").replace(",", "").strip() if price_elem else "0"
                     buy_price_jpy = float(price_str)
 
                     item_id = f"{prefix}-MERCARI-{int(time.time())}-{index+1}"
@@ -200,7 +237,7 @@ class RealMarketScraper:
                             "source_status": "in_stock",
                             "local_image_paths": local_paths
                         })
-                        logger.info(f"✅ 【在庫確認済・出品対象】: [{item_id}] (¥{buy_price_jpy:,.0f}) 画像: {len(local_paths)}枚")
+                        logger.info(f"✅ 【未出品・新規発掘成功】: [{item_id}] (¥{buy_price_jpy:,.0f}) 画像: {len(local_paths)}枚")
                         break
                 except Exception as e:
                     continue
@@ -215,29 +252,34 @@ class RealMarketScraper:
         os.makedirs(item_dir, exist_ok=True)
 
         try:
-            self.driver.get(item_url)
-            time.sleep(3)
-            page_text = self.driver.find_element(By.TAG_NAME, "body").text
-
-            if "売り切れ" in page_text or "SOLD" in page_text:
-                logger.warning(f"🛑 メルカリ売り切れ検知: {item_url}")
+            res = self.session.get(item_url, timeout=10)
+            if res.status_code != 200:
                 return []
 
-            img_elements = self.driver.find_elements(By.CSS_SELECTOR, "div[data-testid='carousel'] img, img[alt*='商品画像']")
+            page_text = res.text
+            if "売り切れ" in page_text or "SOLD" in page_text:
+                return []
+
+            soup = BeautifulSoup(page_text, "html.parser")
             img_urls = []
-            for img in img_elements:
-                src = img.get_attribute("src")
-                if src and "static.mercdn.net" in src and src not in img_urls:
+            for img in soup.find_all("img"):
+                src = img.get("src") or ""
+                if "static.mercdn.net" in src and src not in img_urls:
                     img_urls.append(src.split("?")[0])
 
-            headers = {"User-Agent": "Mozilla/5.0"}
-            for idx, img_url in enumerate(img_urls[:10]):
-                file_path = os.path.join(item_dir, f"{idx}.jpg")
-                res = requests.get(img_url, headers=headers, timeout=10)
-                if res.status_code == 200 and len(res.content) > 2000:
-                    with open(file_path, "wb") as f:
-                        f.write(res.content)
-                    local_paths.append(file_path)
+            for idx, img_url in enumerate(img_urls[:12]):
+                img_res = self.session.get(img_url, timeout=8)
+                if img_res.status_code == 200 and len(img_res.content) > 5000:
+                    try:
+                        image_obj = Image.open(io.BytesIO(img_res.content))
+                        w, h = image_obj.size
+                        if w >= 500 and h >= 500:
+                            file_path = os.path.join(item_dir, f"{len(local_paths)}.jpg")
+                            with open(file_path, "wb") as f:
+                                f.write(img_res.content)
+                            local_paths.append(file_path)
+                    except Exception:
+                        continue
         except Exception as e:
             logger.error(f"メルカリ画像ダウンロード検証エラー: {e}")
 

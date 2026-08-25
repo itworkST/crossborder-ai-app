@@ -3,7 +3,7 @@
 CrossBorder-AI メインエントリーポイント
 使い方:
   python3 scripts/run.py --list   → お宝発掘 + eBay出品(本番)
-  python3 scripts/run.py --watch  → 売却監視 + LINE通知 + 在庫切れ削除
+  python3 scripts/run.py --watch  → 売却監視 + 在庫切れ削除
   python3 scripts/run.py --all    → 出品 → そのまま監視ループ
 
 前提条件:
@@ -39,7 +39,7 @@ logger = logging.getLogger("CrossBorder-AI")
 
 def run_listing(driver) -> list:
     """
-    お宝発掘 → AI英文生成 → LINE通知 → eBay本番出品
+    お宝発掘 → AI英文生成 → Discord通知 → eBay本番出品
     Returns: 出品に成功したアイテムリスト
     """
     print("\n🚀 ========================================")
@@ -61,7 +61,7 @@ def run_listing(driver) -> list:
     profitable = [p for p in products if checker.analyze_item(p, usd_jpy).is_profitable]
     print(f"💰 利益条件クリア: {len(profitable)} / {len(products)} 件\n")
 
-    # 4. AI英文コピー生成 + LINE通知
+    # 4. AI英文コピー生成 + Discord通知
     copywriter = AICopywriter()
     notifier = Notifier()
     bot = EbayListingBot(driver)
@@ -71,7 +71,7 @@ def run_listing(driver) -> list:
         analysis = checker.analyze_item(item, usd_jpy)
         ai_copy  = copywriter.generate_listing_copy(item)
 
-        # LINE通知（お宝発掘アラート）
+        # Discord通知（お宝発掘アラート）
         notifier.notify_profit_item(analysis, ai_copy)
 
         # 5. eBay本番出品（Seleniumで実際にフォームを操作）
@@ -93,7 +93,7 @@ def run_listing(driver) -> list:
 
 def run_watch(driver, listed_items: list):
     """
-    売却監視 + LINE通知 + 在庫切れ自動削除ループ
+    売却監視 + 在庫切れ自動削除ループ
     """
     print("\n🛡️ ========================================")
     print("   売却監視モード起動 (Ctrl+C で停止)")
@@ -110,7 +110,7 @@ def run_watch(driver, listed_items: list):
 def main():
     parser = argparse.ArgumentParser(description="CrossBorder-AI 全自動eBay物販システム")
     parser.add_argument("--list",  action="store_true", help="お宝発掘 + eBay本番出品を実行")
-    parser.add_argument("--watch", action="store_true", help="売却監視 + LINE通知 + 在庫切れ削除を実行")
+    parser.add_argument("--watch", action="store_true", help="売却監視 + 在庫切れ削除を実行")
     parser.add_argument("--all",   action="store_true", help="出品 + そのまま監視ループを実行")
     args = parser.parse_args()
 

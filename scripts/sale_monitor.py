@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-CrossBorder-AI: eBay売却監視 & LINE通知 & 在庫切れ自動削除エンジン
+CrossBorder-AI: eBay売却監視 & 在庫切れ自動削除エンジン
 - eBay Seller Hub の「販売中の出品」画面をポーリングして売却を検知
-- 売れたらLINEに「商品名 + 仕入れURL」を通知
+- 売れたら「商品名 + 仕入れURL」をログ出力
 - 仕入れ元が売り切れ → eBayの出品を自動削除
 """
 
@@ -34,9 +34,6 @@ class SaleMonitor:
         # listed_items = [{"item_id": "YAHOO-001", "title_jp": "...", "source_url": "...", "listing_url": "..."}, ...]
         self.listed_items = {item["item_id"]: item for item in listed_items}
         self.sold_items = set()
-
-        self.line_token = os.getenv("LINE_CHANNEL_ACCESS_TOKEN")
-        self.line_user_id = os.getenv("LINE_USER_ID")
 
     def run_loop(self, interval_seconds: int = 300):
         """
@@ -74,7 +71,7 @@ class SaleMonitor:
             logger.error(f"Sold item check failed: {e}")
 
     def _handle_sale(self, order_row):
-        """売却処理: LINE通知 + 仕入れURL送信"""
+        """売却処理: ログ出力 + 仕入れURL通知"""
         try:
             row_text = order_row.text
             logger.info(f"🎉 SOLD detected: {row_text[:80]}")
@@ -94,7 +91,7 @@ class SaleMonitor:
             logger.error(f"Handle sale error: {e}")
 
     def _send_sale_notification(self, title_jp: str, source_url: str):
-        """LINEに売却通知 + 仕入れURLを送信"""
+        """売却通知 + 仕入れURLをログ出力"""
         msg = f"""🎉🎉🎉 【祝！eBayで売れました！】 🎉🎉🎉
 ━━━━━━━━━━━━━━━━━━━━━━
 📦 売れた商品: {title_jp}
@@ -105,7 +102,7 @@ class SaleMonitor:
 ━━━━━━━━━━━━━━━━━━━━━━
 ※ 購入後、eBayのメッセージで発送状況を更新してください"""
 
-        self._push_line(msg)
+        logger.info(msg)
 
     # ---------------------------------------------------------------
     # 在庫切れ検知 & 自動削除
@@ -161,33 +158,14 @@ class SaleMonitor:
             logger.error(f"Failed to end listing {item_id}: {e}")
 
     def _send_stockout_notification(self, item_data: Dict):
-        """仕入れ元在庫切れをLINEに通知"""
+        """仕入れ元在庫切れをログ出力"""
         msg = f"""🛑【仕入れ元在庫切れ警告】
 ━━━━━━━━━━━━━━━━━━━━━━
 📦 商品: {item_data.get('title_jp', '不明')}
 🔗 仕入れ元: {item_data.get('source_url', '')}
 ━━━━━━━━━━━━━━━━━━━━━━
 ⚡ eBayの出品を自動削除しました。"""
-        self._push_line(msg)
-
-    def _push_line(self, text: str):
-        """LINE Messaging APIへPush送信"""
-        if not self.line_token or not self.line_user_id:
-            logger.warning("LINE credentials not set")
-            return
-        try:
-            res = requests.post(
-                "https://api.line.me/v2/bot/message/push",
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.line_token}"},
-                json={"to": self.line_user_id, "messages": [{"type": "text", "text": text}]},
-                timeout=10
-            )
-            if res.status_code == 200:
-                logger.info("✅ LINE message sent!")
-            else:
-                logger.warning(f"LINE error: {res.status_code} {res.text}")
-        except Exception as e:
-            logger.error(f"LINE push error: {e}")
+        logger.info(msg)
 
 
 if __name__ == "__main__":

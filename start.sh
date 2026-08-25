@@ -3,7 +3,7 @@
 # CrossBorder-AI 起動スクリプト
 # 使い方:
 #   ./start.sh list   → お宝発掘 + eBay本番出品
-#   ./start.sh watch  → 売却監視 + LINE通知 + 在庫切れ削除
+#   ./start.sh watch  → 売却監視 + 在庫切れ削除
 #   ./start.sh all    → 出品 → そのまま監視ループ
 #   ./start.sh cron   → crontab登録（毎日12時に自動出品）
 # ============================================================
@@ -57,7 +57,7 @@ case "$MODE" in
         python3 scripts/run.py --list
         ;;
     watch)
-        echo "🛡️ モード: 売却監視 + LINE通知 + 在庫切れ自動削除"
+        echo "🛡️ モード: 売却監視 + 在庫切れ自動削除"
         python3 scripts/run.py --watch
         ;;
     all|*)
