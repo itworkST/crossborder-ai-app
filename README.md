@@ -10,23 +10,23 @@
 
 ```mermaid
 graph TD
-    EB1[EventBridge<br/>毎日12:00 JST] -->|invoke| LambdaA[Lambda: crossborder-ai-autolist<br/>新規出品エンジン]
-    LambdaA -->|スクレイピング| Sources[ヤフオク / メルカリ<br/>相場データ]
-    LambdaA -->|為替取得| FX[ExchangeRate-API<br/>USD/JPY]
-    LambdaA -->|利益判定 純利益>=3,000円| Judge{採算判定}
-    Judge -->|OK| EbayAPI1[eBay Trading API<br/>AddFixedPriceItem]
-    EbayAPI1 -->|実出品| Ebay[(eBay 実出品)]
-    LambdaA -->|出品履歴保存| DDB1[(DynamoDB<br/>crossborder-listings / -history)]
-    LambdaA -->|通知| Discord[Discord Webhook]
-    LambdaA -->|トークン期限自己診断| TokenCheck{残り14日以内?}
+    EB1["EventBridge<br/>毎日12:00 JST"] -->|invoke| LambdaA["Lambda: crossborder-ai-autolist<br/>新規出品エンジン"]
+    LambdaA -->|スクレイピング| Sources["ヤフオク / メルカリ<br/>相場データ"]
+    LambdaA -->|為替取得| FX["ExchangeRate-API<br/>USD/JPY"]
+    LambdaA -->|純利益3000円以上判定| Judge{"採算判定"}
+    Judge -->|OK| EbayAPI1["eBay Trading API<br/>AddFixedPriceItem"]
+    EbayAPI1 -->|実出品| Ebay["eBay 実出品"]
+    LambdaA -->|出品履歴保存| DDB1["DynamoDB<br/>listings / history"]
+    LambdaA -->|通知| Discord["Discord Webhook"]
+    LambdaA -->|トークン期限自己診断| TokenCheck{"残り14日以内"}
     TokenCheck -->|Yes| Discord
 
-    EB2[EventBridge<br/>5分間隔] -->|invoke| LambdaB[Lambda: crossborder-ai-monitor<br/>在庫・売却監視エンジン]
+    EB2["EventBridge<br/>5分間隔"] -->|invoke| LambdaB["Lambda: crossborder-ai-monitor<br/>在庫・売却監視エンジン"]
     DDB1 -->|出品中リスト取得| LambdaB
-    LambdaB -->|① GetItem 売却検知| SoldCheck{売却済み?}
+    LambdaB -->|1 GetItemで売却検知| SoldCheck{"売却済み"}
     SoldCheck -->|Yes| Discord
-    LambdaB -->|② 404/売り切れワード/価格再取得| StockCheck{仕入れ元に異常?}
-    StockCheck -->|価格高騰で採算割れ含む| EbayAPI2[eBay Trading API<br/>EndFixedPriceItem]
+    LambdaB -->|2 404/売り切れワード/価格再取得| StockCheck{"仕入れ元に異常"}
+    StockCheck -->|価格高騰で採算割れ含む| EbayAPI2["eBay Trading API<br/>EndFixedPriceItem"]
     EbayAPI2 -->|自動取り下げ| Ebay
     StockCheck -->|Yes| Discord
 ```
